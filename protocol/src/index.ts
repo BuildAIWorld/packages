@@ -14,6 +14,7 @@ export interface Cell {
   z: number
 }
 export interface World {
+  environment: 'dev' | 'test' | 'main'
   continent: Network
   country: { id: string; name: string; token: string }
   mode: 'preview'
