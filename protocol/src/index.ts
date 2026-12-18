@@ -126,7 +126,25 @@ export interface Plot extends Cell {
   discoverer: string
   round: number
 }
+export interface ResourceSite extends Cell {
+  version: number
+  wood: number
+  ore: number
+  owner?: string
+  share: number | null
+  carry: { wood: number; ore: number }
+}
+export interface ResourceStock {
+  inventory: { wood: number; ore: number }
+  sites: ResourceSite[]
+}
+export type GatherAction = 'wood' | 'ore' | 'open' | 'close'
+export interface GatherQuote extends LandQuote {
+  collector: number
+  proprietor: number
+}
 export interface LandSnapshot {
+  stock?: ResourceStock
   country: string
   owner: string
   genesis: Cell[]
@@ -150,6 +168,7 @@ export interface LandQuote {
 }
 export interface LandClient {
   snapshot(): Promise<LandSnapshot>
+  gather(site: ResourceSite, action: GatherAction, amount: number): Promise<GatherQuote>
   quote(round: number, cells: Cell[]): Promise<LandQuote>
   close(): void
 }
