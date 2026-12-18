@@ -48,3 +48,61 @@ export function previewFees(fees: World['fees'], selection: readonly string[]) {
   const count = new Set(selection).size
   return { maximum: count * fees.privateCell, publicRefund: fees.privateCell - fees.publicCell }
 }
+
+// Shared ports. Network implementations and the game depend on this package independently.
+export interface ChainReader {
+  readonly network: Network
+  status(): Promise<NetworkStatus>
+}
+export interface IdentityProvider {
+  readonly network: Network
+  readonly genesis: string
+  normalize(address: string): string
+  verify(address: string, message: string, signature: string): Promise<boolean>
+}
+export interface WalletAccount {
+  address: string
+  name?: string
+  genesisHash?: string | null
+}
+export interface WalletConnection {
+  accounts: WalletAccount[]
+  sign(address: string, message: string): Promise<string>
+  subscribe?(onChange: (accounts: WalletAccount[]) => void): () => void
+}
+export interface WalletAdapter {
+  names(): string[]
+  connect(name: string, genesis: string): Promise<WalletConnection>
+}
+export interface LoginChallenge {
+  nonce: string
+  expiresAt: number
+}
+
+// Both sides derive exactly the same text. The browser never signs arbitrary server-provided bytes.
+export function loginMessage(
+  challenge: LoginChallenge,
+  origin: string,
+  network: Network,
+  genesis: string,
+  address: string,
+) {
+  if (!/^[a-f0-9]{64}$/.test(challenge.nonce) || !Number.isSafeInteger(challenge.expiresAt))
+    throw Error('Invalid challenge')
+  return [
+    'MyAIWorld | Sign in only. No payment or transaction.',
+    'Origin: ' + origin,
+    'Network: ' + network,
+    'Genesis: ' + genesis,
+    'Address: ' + address,
+    'Nonce: ' + challenge.nonce,
+    'Expires: ' + new Date(challenge.expiresAt).toISOString(),
+  ].join('\n')
+}
+export interface PlayerSession {
+  worldId: string
+  address: string
+  network: Network
+  genesis: string
+  expiresAt: number
+}
