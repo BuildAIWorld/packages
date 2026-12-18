@@ -47,6 +47,7 @@ export interface WalletConnection {
   subscribe?(onChange: (accounts: WalletAccount[]) => void): () => void
 }
 export interface WalletAdapter {
+  land?(player: PlayerSession, country: string): Promise<LandClient>
   passports?(player: PlayerSession): Promise<PassportClient>
   names(): string[]
   connect(name: string, genesis: string, expectedAddress?: string): Promise<WalletConnection>
@@ -113,5 +114,42 @@ export interface PassportQuote {
 export interface PassportClient {
   list(): Promise<Country[]>
   quote(country: string, profile: PublicProfile): Promise<PassportQuote>
+  close(): void
+}
+
+// Finalized land state only. Coordinates are local to a country.
+export interface Plot extends Cell {
+  elevation: number
+  wood: number
+  ore: number
+  private: boolean
+  discoverer: string
+  round: number
+}
+export interface LandSnapshot {
+  country: string
+  owner: string
+  genesis: Cell[]
+  width: number
+  height: number
+  plots: Plot[]
+  round: number
+  deadline: number
+  block: number
+  window: number
+  batch: number
+  fees: World['fees']
+  unassigned: { wood: number; ore: number }
+  pending: Cell[]
+  last?: { round: number; cells: Cell[]; charged: number }
+}
+export interface LandQuote {
+  canPay: boolean
+  networkReserve: string
+  submit(wallet: WalletConnection, submitted: () => void): Promise<void>
+}
+export interface LandClient {
+  snapshot(): Promise<LandSnapshot>
+  quote(round: number, cells: Cell[]): Promise<LandQuote>
   close(): void
 }

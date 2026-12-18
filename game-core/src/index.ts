@@ -26,3 +26,13 @@ export function previewFees(fees: World['fees'], selection: readonly string[]) {
 }
 
 export * from './blueprints/structure.js'
+
+// Render only the finalized snapshot. All candidates share this frontier until the next round.
+export function landMap(state: import('@myaiworld/protocol').LandSnapshot) {
+  const explored = [...state.genesis, ...state.plots.map(({ x, z }) => ({ x, z }))]
+  const frontier = frontierOf(explored).filter(
+    ({ x, z }) =>
+      Math.abs(x) <= Math.floor(state.width / 2) && Math.abs(z) <= Math.floor(state.height / 2),
+  )
+  return { explored, frontier, fees: state.fees }
+}
