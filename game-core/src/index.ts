@@ -36,3 +36,29 @@ export function landMap(state: import('@myaiworld/protocol').LandSnapshot) {
   )
   return { explored, frontier, fees: state.fees }
 }
+
+// One country per snapshot. Only a shared edge connects parcels, never a corner.
+export function holdings({
+  plots,
+  owner,
+}: Pick<import('@myaiworld/protocol').LandSnapshot, 'plots' | 'owner'>) {
+  const remaining = new Map(
+    plots.filter((p) => p.private && p.discoverer === owner).map((p) => [key(p), p]),
+  )
+  const groups: (typeof plots)[] = []
+  for (const [id, first] of remaining) {
+    remaining.delete(id)
+    const group = [first]
+    for (const p of group) {
+      for (const neighbor of frontierOf([p])) {
+        const next = remaining.get(key(neighbor))
+        if (next) {
+          remaining.delete(key(next))
+          group.push(next)
+        }
+      }
+    }
+    groups.push(group)
+  }
+  return groups.sort((a, b) => b.length - a.length)
+}

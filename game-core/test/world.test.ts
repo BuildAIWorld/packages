@@ -54,3 +54,33 @@ test('live frontier stops at the national border, includes public land, and hide
   ])
   assert.deepEqual(map.frontier.map(key).sort(), ['-1,0', '0,-1', '0,1', '1,-1', '1,1'])
 })
+
+test('holdings follow shared edges and preserve holes, public plots and foreign titles', async () => {
+  const { holdings } = await import('../src/index.js')
+  const plot = (x: number, z: number, discoverer = 'me', owned = true) => ({
+    x,
+    z,
+    private: owned,
+    discoverer,
+    wood: 1,
+    ore: 1,
+    round: 1,
+    elevation: 1,
+  })
+  const plots = [
+    plot(0, 0),
+    plot(1, 0),
+    plot(0, 1),
+    plot(1, 1, 'me', false),
+    plot(2, 0, 'other'),
+    plot(2, 1),
+    plot(0, 0),
+  ]
+  const groups = holdings({ plots, owner: 'me' })
+  assert.deepEqual(
+    groups.map((group) => group.map(key)),
+    [['0,0', '1,0', '0,1'], ['2,1']],
+  )
+  assert.deepEqual(holdings({ plots, owner: 'visitor' }), [])
+  assert.equal(plots.length, 7)
+})
