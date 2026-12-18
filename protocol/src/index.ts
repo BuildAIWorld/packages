@@ -24,30 +24,6 @@ export interface World {
   frontier: Cell[]
 }
 export type Presence = { type: 'presence'; sessions: number }
-export const key = ({ x, z }: Cell) => x + ',' + z
-
-/** One shared, immutable exploration snapshot per round. Never send hidden terrain. */
-export function frontierOf(explored: readonly Cell[]): Cell[] {
-  const known = new Set(explored.map(key))
-  const border = new Map<string, Cell>()
-  for (const { x, z } of explored) {
-    for (const next of [
-      { x: x + 1, z },
-      { x: x - 1, z },
-      { x, z: z + 1 },
-      { x, z: z - 1 },
-    ]) {
-      if (!known.has(key(next))) border.set(key(next), next)
-    }
-  }
-  return [...border.values()]
-}
-
-// Integer demo prices only. Real chain values must use token base units.
-export function previewFees(fees: World['fees'], selection: readonly string[]) {
-  const count = new Set(selection).size
-  return { maximum: count * fees.privateCell, publicRefund: fees.privateCell - fees.publicCell }
-}
 
 // Shared ports. Network implementations and the game depend on this package independently.
 export interface ChainReader {
@@ -71,8 +47,9 @@ export interface WalletConnection {
   subscribe?(onChange: (accounts: WalletAccount[]) => void): () => void
 }
 export interface WalletAdapter {
+  passports?(player: PlayerSession): Promise<PassportClient>
   names(): string[]
-  connect(name: string, genesis: string): Promise<WalletConnection>
+  connect(name: string, genesis: string, expectedAddress?: string): Promise<WalletConnection>
 }
 export interface LoginChallenge {
   nonce: string
@@ -105,4 +82,36 @@ export interface PlayerSession {
   network: Network
   genesis: string
   expiresAt: number
+}
+
+export interface PublicProfile {
+  name: string
+  bio: string
+  avatar: number
+}
+
+export interface Passport extends PublicProfile {
+  serial: number
+  issuedAt: number
+  owner: string
+}
+export interface Country {
+  nativeSymbol: string
+  id: string
+  name: string
+  token: string
+  price: string
+  treasuryShare: string
+  operatorShare: string
+  passport?: Passport
+}
+export interface PassportQuote {
+  estimatedFee: string
+  canPay: boolean
+  pay(wallet: WalletConnection, submitted: () => void): Promise<Passport>
+}
+export interface PassportClient {
+  list(): Promise<Country[]>
+  quote(country: string, profile: PublicProfile): Promise<PassportQuote>
+  close(): void
 }

@@ -1,0 +1,25 @@
+{
+  "name": "@myaiworld/game-core",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "version": "0.2.0",
+  "scripts": {
+    "build": "tsc -b"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "~5.9.3"
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@myaiworld/protocol": "0.2.0"
+  }
+}
