@@ -62,3 +62,20 @@ export function holdings({
   }
   return groups.sort((a, b) => b.length - a.length)
 }
+
+// Coordinates are centered on the open matrix, including for even side lengths.
+export function wildernessFrontier(explored: readonly Cell[], side: number) {
+  const min = -Math.floor(side / 2),
+    max = min + side
+  return frontierOf(explored).filter(({ x, z }) => x >= min && z >= min && x < max && z < max)
+}
+export function titleState(
+  plot: { owner?: string; discoverer?: string; sale: boolean; until: number },
+  block: number,
+  account?: string,
+) {
+  if (plot.owner) return plot.owner === account ? 'mine' : 'owned'
+  if (!plot.sale) return 'public'
+  if (block >= plot.until) return 'available'
+  return account && account === plot.discoverer ? 'priority' : 'reserved'
+}
