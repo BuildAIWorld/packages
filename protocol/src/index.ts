@@ -16,10 +16,7 @@ export interface Cell {
 export interface World {
   environment: 'dev' | 'test' | 'main'
   continent: Network
-  country: { id: string; name: string; token: string }
-  mode: 'preview'
   fees: { symbol: string; privateCell: number; publicCell: number }
-  origin: Cell
   explored: Cell[]
   frontier: Cell[]
 }
@@ -46,7 +43,28 @@ export interface WalletConnection {
   sign(address: string, message: string): Promise<string>
   subscribe?(onChange: (accounts: WalletAccount[]) => void): () => void
 }
+export interface WorldConfig {
+  environment: World['environment']
+  continent: Network
+  symbol: string
+}
+
+export interface CountrySummary extends Country {
+  explored?: number
+  total?: number
+  owned?: number
+}
+
+export interface AtlasReader {
+  // Exact decimal native units. No float rounding or locally estimated balances.
+  availableBalance(): Promise<string>
+  countries(): Promise<CountrySummary[]>
+  snapshot(country: string): Promise<LandSnapshot>
+  close(): void
+}
+
 export interface WalletAdapter {
+  atlas?(genesis: string, address?: string): Promise<AtlasReader>
   land?(player: PlayerSession, country: string): Promise<LandClient>
   passports?(player: PlayerSession): Promise<PassportClient>
   names(): string[]
@@ -78,7 +96,6 @@ export function loginMessage(
   ].join('\n')
 }
 export interface PlayerSession {
-  worldId: string
   address: string
   network: Network
   genesis: string
@@ -91,12 +108,24 @@ export interface PublicProfile {
   avatar: number
 }
 
+// A fingerprint of the finalized identity, independent of the rendering assets.
 export interface Passport extends PublicProfile {
+  hash: string
   serial: number
   issuedAt: number
   owner: string
 }
+export interface PassportReceipt {
+  height: number
+  blockHash: string
+  transaction?: string
+}
 export interface Country {
+  /** Issuer's permanent country code, scoped to network and passport program. */
+  issuerCode: number
+  messageLimit: number
+  treasury?: string
+  passportContract?: string
   nativeSymbol: string
   id: string
   name: string
@@ -112,6 +141,7 @@ export interface PassportQuote {
   pay(wallet: WalletConnection, submitted: () => void): Promise<Passport>
 }
 export interface PassportClient {
+  receipt(country: string, book: Passport): Promise<PassportReceipt>
   list(): Promise<Country[]>
   quote(country: string, profile: PublicProfile): Promise<PassportQuote>
   close(): void
