@@ -1,5 +1,5 @@
-# 算法单测
+# Algorithm tests
 
-使用离线样例验证路径最优性、通行成本、边界与蓝图逻辑。无需节点、钱包或浏览器。
+Offline fixtures check route optimality, traversal costs, boundaries, and blueprint interpretation. Run `npm test` from the repository root. No chain node, wallet, or browser is required.
 
-[上级目录](../README.md) · [开发约定](../../AGENTS.md)
+[Game Core](../README.md) · [Contributor instructions](../../AGENTS.md)

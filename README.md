@@ -1,30 +1,63 @@
-# My AI World packages
+# My AI World · TypeScript Packages
 
-Two independently versioned ESM packages for browser and Node.js applications. Both include TypeScript declarations. They work offline without a wallet, a running chain or a game server.
+[![Packages CI](https://github.com/BuildAIWorld/packages/actions/workflows/ci.yml/badge.svg)](https://github.com/BuildAIWorld/packages/actions/workflows/ci.yml)
+[Protocol on npm](https://www.npmjs.com/package/@myaiworld/protocol) · [Game Core on npm](https://www.npmjs.com/package/@myaiworld/game-core) · [License](#license)
 
-| Package | Responsibility |
-| --- | --- |
-| [@myaiworld/protocol](protocol/README.md) | Shared types, world coordinates, neighbor masks and route encoding |
-| [@myaiworld/game-core](game-core/README.md) | Route planning, fee previews, frontier selection and building blueprints |
+Encode a route, find the next cells to explore, or preview a journey's cost before asking a player to sign. These two ESM packages run in browsers and Node.js, include TypeScript declarations, and work without a wallet, RPC endpoint, or game server.
 
-## Build and verify
+## Quick start
 
-Use Node.js 24 and npm from this repository root.
+Install both packages to use the grid and the exploration algorithm together.
 
-~~~sh
+```sh
+npm install @myaiworld/protocol @myaiworld/game-core
+```
+
+Save this as `frontier.mjs` and run `node frontier.mjs`.
+
+```js
+import { worldId, worldPoint } from '@myaiworld/protocol'
+import { frontierOf } from '@myaiworld/game-core'
+
+const birthplace = worldPoint(worldId(0, 0))
+const candidates = frontierOf([birthplace])
+console.log(candidates.length) // 4
+```
+
+A single explored plot has four neighbors that share an edge. The result is a local preview. The chain checks the player's permissions, the current world state, and any payment when it receives an action.
+
+## Choose a package
+
+| Package | Use it for | Boundary |
+| --- | --- | --- |
+| [`@myaiworld/protocol`](protocol/README.md) | Types, coordinate conversion, neighbor masks, route encoding and replay | Defines how data is represented. It does not choose a route. |
+| [`@myaiworld/game-core`](game-core/README.md) | Pathfinding, exploration frontiers, price previews, building blueprints | Calculates results from the supplied state and rules. It never submits a transaction. |
+
+Use Protocol alone for a decoder or data adapter. Game Core installs its tested Protocol version as a dependency. Neither package imports a renderer, wallet, or chain SDK.
+
+## Build and test from source
+
+Use **Node.js 24** and npm. The workspace root is private to npm. The two packages are published separately.
+
+```sh
+git clone https://github.com/BuildAIWorld/packages.git
+cd packages
 npm ci
 npm test
-npm run pack:all
-~~~
+```
 
-The build compiles protocol before game-core. Tests cover the source and [install both archives](check-packages.mjs) into a clean project to verify the ESM and TypeScript entry points. The two generated .tgz files can be installed together with npm install in another project. No registry login is needed for these checks.
+The test script builds Protocol before Game Core, type-checks the tests, and runs both suites. The [consumer check](check-packages.mjs) installs both packed archives into an empty project offline and verifies the JavaScript and TypeScript entry points. No registry login is required.
 
-## Package maintenance
+## Contributing
 
-The workspace root is private. Each child package owns its version and public distribution settings. Keep game-core pinned to the protocol version it was tested with. For a protocol update, build and test that version before changing its consumers. A standalone game-core release can keep the same protocol dependency.
+- For encoding changes, include round-trip and invalid-input cases in the [protocol tests](protocol/test/README.md).
+- For algorithm changes, supply a reproducible input and expected result in the [game-core tests](game-core/test/README.md).
+- Run `npm run pack:all` to inspect both archives. Keep Game Core pinned to the Protocol version it was tested against. Release Protocol first if the dependency changes.
 
-Run npm publish --dry-run from a built package directory to inspect the proposed release. Verify scope access and the intended versions before publishing protocol, then game-core. [CI](.github/workflows/README.md) only checks packages. Never commit registry tokens.
+[CI](.github/workflows/ci.yml) verifies packages without publishing them. Maintainers can preview a release with `npm publish --dry-run` from a built package directory. Keep registry credentials out of Git.
 
-Shared data contracts belong in protocol. Offline calculations belong in game-core. Neither module accesses wallets, networks, renderers or chain SDKs.
+## License
 
-[License](LICENSE) · GPL-3.0-or-later WITH Classpath-exception-2.0
+[GNU GPL v3.0 or later with the Classpath exception 2.0](LICENSE)
+
+`SPDX-License-Identifier: GPL-3.0-or-later WITH Classpath-exception-2.0`

@@ -1,5 +1,5 @@
-# 协议测试
+# Protocol tests
 
-验证固定字节样例、非法输入、边界和往返还原。路线选择和费用结果在 game-core 验证。
+Run `npm test` from the repository root to verify fixed byte vectors, invalid input, boundary cases, and round trips. [Game Core](../../game-core/test/README.md) tests route selection and fees.
 
-[上级目录](../README.md) · [开发约定](../../AGENTS.md)
+[Protocol](../README.md) · [Contributor instructions](../../AGENTS.md)

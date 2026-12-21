@@ -1,5 +1,5 @@
-# 建筑蓝图解释
+# Building blueprint interpreter
 
-校验声明式结构并展开构件和尺寸。材质表现由客户端负责，用户原件由玩家节点管理。
+Validate declarative building descriptions and expand them into components and dimensions. Clients render materials. Player nodes manage private originals.
 
-[上级目录](../README.md) · [开发约定](../../../AGENTS.md)
+[Game logic](../README.md) · [Contributor instructions](../../../AGENTS.md)

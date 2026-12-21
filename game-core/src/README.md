@@ -1,5 +1,5 @@
-# 纯游戏逻辑
+# Offline game logic
 
-frontier.ts 计算最省路费路径、路线报价与预期退款。使用 protocol 的格号与方向约定。index.ts 是对外入口，算法按主题拆分。
+[index.ts](index.ts) exports the public algorithms. [frontier.ts](frontier.ts) uses Protocol's plot identifiers and directions to find least-cost routes, preview travel fees, and estimate refunds. [Blueprints](blueprints/README.md) handle structure data independently of rendering.
 
-[上级目录](../README.md) · [开发约定](../../AGENTS.md)
+[Game Core](../README.md) · [Contributor instructions](../../AGENTS.md)
