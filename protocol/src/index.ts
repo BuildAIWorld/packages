@@ -202,3 +202,5 @@ export interface LandClient {
   quote(round: number, cells: Cell[]): Promise<LandQuote>
   close(): void
 }
+export * from './worldGrid.js'
+export * from './route.js'
