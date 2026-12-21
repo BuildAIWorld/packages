@@ -1,5 +1,14 @@
-# 游戏核心算法
+# @myaiworld/game-core
 
-实现链无关的寻路、估价、地图规则和蓝图解释。输入是已知快照与规则参数，输出供不同客户端复用。不得连接钱包、直接读写账本或依赖渲染引擎。
+Offline world calculations for My AI World. This ESM package uses @myaiworld/protocol for shared types and grid conventions. Applications supply explored cells, rules and prices.
 
-[上级目录](../README.md) · [开发约定](../../AGENTS.md)
+~~~js
+import { frontierOf } from '@myaiworld/game-core'
+
+const frontier = frontierOf([{ x: 0, z: 0 }])
+console.log(frontier.length) // 4 edge-adjacent cells
+~~~
+
+Use local calculations to plan actions. Final ownership, transaction permissions and settlement are validated separately on chain.
+
+[Source and tests](https://github.com/BuildAIWorld/packages/tree/main/game-core) · [License](LICENSE)

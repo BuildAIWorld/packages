@@ -1,0 +1,9 @@
+{
+  "extends": "./protocol/tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "composite": false,
+    "noEmit": true
+  },
+  "include": ["protocol/test/**/*.ts", "game-core/test/**/*.ts"]
+}

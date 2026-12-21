@@ -1,25 +1,42 @@
 {
   "name": "@myaiworld/game-core",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Offline routing, fee previews, plot selection and blueprint utilities for My AI World.",
+  "license": "GPL-3.0-or-later WITH Classpath-exception-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BuildAIWorld/packages.git",
+    "directory": "game-core"
+  },
+  "homepage": "https://github.com/BuildAIWorld/packages/tree/main/game-core#readme",
+  "bugs": {
+    "url": "https://github.com/BuildAIWorld/packages/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
-  "version": "0.2.0",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "prepack": "npm run build"
+  },
+  "dependencies": {
+    "@myaiworld/protocol": "0.2.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "~5.9.3"
-  },
-  "files": [
-    "dist"
-  ],
-  "dependencies": {
-    "@myaiworld/protocol": "0.2.0"
   }
 }

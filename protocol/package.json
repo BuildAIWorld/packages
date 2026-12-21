@@ -1,22 +1,39 @@
 {
   "name": "@myaiworld/protocol",
-  "private": true,
+  "version": "0.2.0",
+  "description": "Shared My AI World types, world coordinates and deterministic route encoding.",
+  "license": "GPL-3.0-or-later WITH Classpath-exception-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/BuildAIWorld/packages.git",
+    "directory": "protocol"
+  },
+  "homepage": "https://github.com/BuildAIWorld/packages/tree/main/protocol#readme",
+  "bugs": {
+    "url": "https://github.com/BuildAIWorld/packages/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "type": "module",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     }
   },
-  "version": "0.2.0",
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts"
+  ],
   "scripts": {
-    "build": "tsc -b"
+    "build": "tsc -b",
+    "prepack": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "typescript": "~5.9.3"
-  },
-  "files": [
-    "dist"
-  ]
+  }
 }
