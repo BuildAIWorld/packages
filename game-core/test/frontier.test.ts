@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { entryFee, planRoute, quoteRoute, travelBreakdown } from '../src/frontier.js'
+import {
+  surfaceFee,
+  surveyChoices,
+  entryFee,
+  planRoute,
+  quoteRoute,
+  travelBreakdown,
+} from '../src/frontier.js'
 import { worldId as id, openFrontier } from '@myaiworld/protocol'
 const a = id(0, 0),
   b = id(1, 0),
@@ -97,4 +104,73 @@ test('all 512 binary terrain layouts on a 3x3 grid match exhaustive simple paths
     visit(0, 1, 0n)
     assert.equal(planRoute(m, cells[0]!, { to: cells[8]! }, empty).fare, cheapest)
   }
+})
+
+test('ten connected targets, multiple branches and order-independent landing', () => {
+  const line = Array.from({ length: 10 }, (_, n) => id(-1 - n, 0))
+  const chain = [...line].reverse()
+  const known = new Set(map.keys())
+  const frontier = new Set([line[0]!, id(0, -1)])
+  const choices = surveyChoices(known, frontier, chain, 65536)
+  assert.deepEqual(planRoute(map, a, { targets: chain }, choices).path, [a])
+  const branches = [id(0, -1), ...chain.slice(1)]
+  assert.equal(planRoute(map, a, { targets: branches }, choices).steps, 0)
+  assert.throws(() => planRoute(map, a, { targets: [...branches, chain[0]!] }, choices))
+  assert.equal(travelBreakdown(2n, 10n, 10, { won: 3 }).refund, 70n)
+  assert.equal(surveyChoices(known, frontier, chain, known.size).size, 0)
+  assert.ok(!surveyChoices(known, frontier, chain.slice(0, -1), 65536).has(chain[0]!))
+  const seam = id(127, 0)
+  assert.ok(!surveyChoices(known, new Set([seam]), [seam], 65536).has(id(128, 0)))
+})
+
+test('immutable surface weights at each fare threshold, shore takes precedence', () => {
+  const fee = (reliefDm: number, heightDm = 0, water = 0, forest = 0, mixed = false) =>
+    surfaceFee({ reliefDm, heightDm, water, forest, mixed }) / 10_000_000n
+  assert.deepEqual(
+    [12, 13, 40, 41, 80, 81].map((v) => fee(v)),
+    [10n, 15n, 15n, 30n, 30n, 50n],
+  )
+  assert.equal(fee(0, 1000, 0, 250), 20n)
+  assert.equal(fee(0, 999, 0, 250, true), 25n)
+  assert.equal(fee(0, -100, 1, 250, true), 50n)
+  assert.equal(fee(0, -101, 1), 80n)
+  assert.equal(fee(80, 0, 2), 30n)
+})
+
+test('explicit waypoints preserve repeated entries and reprice the whole journey', () => {
+  const through = planRoute(map, a, { to: c }, empty, [b, a])
+  assert.deepEqual(through.path, [a, b, a, ...via, c])
+  assert.equal(through.fare, 1300000000n)
+  assert.throws(() => planRoute(map, a, { to: c }, empty, [id(-1, 0)]), /UNKNOWN_STEP/)
+})
+
+import { planPurchase } from '../src/frontier.js'
+
+test('multi-stop purchase respects the step budget and charges revisited plots', () => {
+  assert.deepEqual(planPurchase(map, a, [a]), { path: [a], fare: 0n, steps: 0 })
+  assert.deepEqual(planPurchase(map, a, [c]).path, [a, ...via, c])
+  assert.deepEqual(planPurchase(map, a, [c], 2).path, [a, b, c])
+  assert.deepEqual(planPurchase(map, a, [b, a, c]).path, [a, b, c])
+  assert.throws(() => planPurchase(map, a, [c], 1), /UNREACHABLE/)
+  assert.throws(() => planPurchase(map, a, [b, b]), /INVALID_TARGETS/)
+  const island = id(10, 0)
+  assert.throws(() => planPurchase(new Map(map).set(island, 1n), a, [island]), /UNREACHABLE/)
+  const cross = new Map([a, b, id(-1, 0), id(0, -1), id(0, 1)].map((k) => [k, 1n]))
+  const route = planPurchase(cross, a, [...cross.keys()].slice(1))
+  assert.equal(route.steps, 7)
+  assert.equal(route.fare, 7n)
+})
+
+import { replayReveals } from '../src/reveal.js'
+test('sealed geography has canonical edges, single stock and no redraw', () => {
+  const input = new Map(
+    [a, b, c, ...via].map((n, i) => [n, new Uint8Array(32).fill(124 + i * 21)] as const),
+  )
+  const replay = () => replayReveals([a], [12, 8])
+  const r = replay(),
+    plots = r.batch(input)
+  assert.deepEqual(plots, replay().batch(new Map([...input].reverse())))
+  assert.equal(plots.get(a)!.cornersDm[3], plots.get(via[1]!)!.cornersDm[0])
+  assert.throws(() => r.batch(input))
+  assert.deepEqual(r.remaining(), [0, 0])
 })

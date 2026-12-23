@@ -80,3 +80,4 @@ export function titleState(
   return account && account === plot.discoverer ? 'priority' : 'reserved'
 }
 export * from './frontier.js'
+export * from './reveal.js'

@@ -3,3 +3,7 @@
 Offline fixtures check route optimality, traversal costs, boundaries, and blueprint interpretation. Run `npm test` from the repository root. No chain node, wallet, or browser is required.
 
 [Game Core](../README.md) · [Contributor instructions](../../AGENTS.md)
+
+[Frontier](frontier.test.ts) compares shortest paths with exhaustive enumeration and checks connected surveys, branched selections, surface pricing and partial settlement.
+
+The frontier suite also exercises revisits, bounded purchase routes and sealed batches with shared edges, stock conservation and duplicate rejection.
