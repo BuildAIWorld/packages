@@ -4,10 +4,10 @@
 
 [Game Core](../README.md) · [Contributor instructions](../../AGENTS.md)
 
-Use `surfaceFee` for immutable v1 travel weights. The older `entryFee` estimates from elevation alone. Pass the revealed IDs and masked frontier into `surveyChoices`, then pass the result and up to ten unique targets to `planRoute`. Planning checks that every component touches the same landing. The caller must enforce the chain's step limit and verify the quote before signing.
+Use `surfaceFee` for immutable v1 travel weights. The older `entryFee` estimates from elevation alone. Pass the revealed IDs and masked frontier into `surveyChoices`, then pass the result and unique targets in `{ targets, limit }` using the available survey allowance (0–20, default 10) to `planRoute`. Planning checks that every component touches the same landing. The caller must enforce the chain's step limit and verify the quote before signing.
 
 An optional fifth argument to `planRoute` lists ordered revealed waypoints. Repeated entries are charged each time.
 
-[Purchase routes](frontier.ts) track step count and visited targets, including a target at the start. [Reveal replay](reveal.ts) advances one history in stable cell order with shared corners, water, climate, ecology and original stock. It needs confirmed draws and has no chain dependency.
+[Purchase routes](frontier.ts) use a fifth argument for the order limit (0–8, default 4). Nonempty selections must fit. Search keeps nondominated fare and length pairs per cell and then per target subset and endpoint. Only target indices use bit masks. Starting on a target counts as a visit. Repeated entries incur the full fee. Use the original order limit for receipt estimates in `travelBreakdown`. [Reveal replay](reveal.ts) advances one history in stable cell order with shared corners, water, climate, ecology and original stock. It needs confirmed draws and has no chain dependency.
 
 `surveyChoices` extends only through selected shared-edge cells from the supplied frontier, without requiring the central grid to be full. `surfaceFee(surface, base)` accepts a nonnegative multiple of ten in native base units. Zero-cost known cells remain traversable; no fee makes an unknown cell traversable. The caller checks whether a transaction with that total is permitted.

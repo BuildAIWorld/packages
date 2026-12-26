@@ -8,7 +8,7 @@ import {
   quoteRoute,
   travelBreakdown,
 } from '../src/frontier.js'
-import { worldId as id, openFrontier } from '@myaiworld/protocol'
+import { worldId as id, openFrontier, worldNeighbors } from '@myaiworld/protocol'
 const a = id(0, 0),
   b = id(1, 0),
   c = id(2, 0)
@@ -184,4 +184,96 @@ test('sealed geography has canonical edges, single stock and no redraw', () => {
   assert.equal(plots.get(a)!.cornersDm[3], plots.get(via[1]!)!.cornersDm[0])
   assert.throws(() => r.batch(input))
   assert.deepEqual(r.remaining(), [0, 0])
+})
+
+test('explicit survey and order limits retain previous defaults', () => {
+  const targets = Array.from({ length: 20 }, (_, i) => id(-i - 1, 0))
+  const open = new Set(targets)
+  assert.equal(planRoute(map, a, { targets, limit: 20 }, open).steps, 0)
+  for (const limit of [undefined, 0, 7, 19, 21, 20.5]) {
+    assert.throws(() => planRoute(map, a, { targets, limit }, open), /INVALID_TARGETS/)
+    assert.throws(() => travelBreakdown(1n, 10n, 20, { won: 3 }, limit), /INVALID_RECEIPT/)
+  }
+  assert.equal(travelBreakdown(1n, 10n, 20, { won: 3 }, 20).refund, 170n)
+  assert.throws(
+    () => planRoute(map, a, { targets: [...targets, id(0, -1)], limit: 20 }, open),
+    /INVALID_TARGETS/,
+  )
+  const line = Array.from({ length: 258 }, (_, i) => id(524000 + i, 524250))
+  const m = new Map(line.map((cell) => [cell, 1n]))
+  const order = Array.from({ length: 8 }, (_, i) => line[32 * (i + 1)]!).reverse()
+  const start = line[0]!
+  assert.deepEqual(planPurchase(m, start, order, 256, 8).path, line.slice(0, 257))
+  assert.throws(
+    () => planPurchase(m, start, [...order.slice(1), line[257]!], 256, 8),
+    /UNREACHABLE/,
+  )
+  for (const limit of [undefined, 0, 7, 8.1, 9])
+    assert.throws(() => planPurchase(m, start, order, 256, limit), /INVALID_TARGETS/)
+  assert.throws(() => planPurchase(m, start, [...order, start], 256, 8), /INVALID_TARGETS/)
+  assert.throws(() => planPurchase(m, start, order, 257, 8), /INVALID_TARGETS/)
+  assert.throws(
+    () => planPurchase(new Map(m).set(line[20]!, -1n), start, order, 256, 8),
+    /UNKNOWN_STEP/,
+  )
+  assert.throws(
+    () => planPurchase(new Map(m).set(id(0, 1), 1n), start, [...order.slice(1), id(0, 1)], 256, 8),
+    /UNREACHABLE/,
+  )
+})
+
+test('eight targets across four branches with repeated travel and high coordinates', () => {
+  const mid = id(524250, 524250)
+  const targets = worldNeighbors(mid).flatMap((n) => [
+    n,
+    worldNeighbors(n).find((q) => q - mid === 2 * (n - mid))!,
+  ])
+  const m = new Map([mid, ...targets].map((cell) => [cell, cell === mid ? 9n : 1n]))
+  const result = planPurchase(m, mid, targets, 14, 8)
+  assert.equal(result.fare, 38n)
+  assert.equal(result.steps, 14)
+  assert.ok(targets.every((t) => result.path.includes(t)))
+  assert.throws(() => planPurchase(m, mid, targets, 13, 8), /UNREACHABLE/)
+})
+
+// Independent oracle: all walks at each exact length, no segment decomposition.
+test('bounded purchase matches exhaustive walks for free and priced entries', () => {
+  const cells = Array.from({ length: 9 }, (_, i) => id(i % 3, Math.floor(i / 3)))
+  const neighbors = cells.map((cell) =>
+    worldNeighbors(cell)
+      .map((n) => cells.indexOf(n))
+      .filter((i) => i >= 0),
+  )
+  for (let seed = 0; seed < 48; seed++) {
+    const stop = 3 + (seed % 9)
+    const weights = cells.map((_, i) => BigInt((((seed + 1) * (17 + i * 31)) ^ (seed << i)) % 7))
+    const grid = new Map(cells.map((cell, i) => [cell, weights[i]!]))
+    const targets = Array.from({ length: 1 + (seed % 8) }, (_, i) => (seed + 5 * i) % 9)
+    const all = targets.reduce((mask, t) => mask | (1 << t), 0)
+    let layer = new Map([[1, 0n]])
+    let winner: { fare: bigint; steps: number } | undefined
+    for (let steps = 0; steps <= stop; steps++) {
+      const next = new Map<number, bigint>()
+      for (const [key, fare] of layer) {
+        const i = key >> 9,
+          mask = key & 511
+        if ((mask & all) === all && (!winner || fare < winner.fare)) winner = { fare, steps }
+        for (const j of neighbors[i]!) {
+          const k = (j << 9) | mask | (1 << j),
+            price = fare + weights[j]!
+          if (!next.has(k) || next.get(k)! > price) next.set(k, price)
+        }
+      }
+      layer = next
+    }
+    const order = targets.map((i) => cells[i]!)
+    const run = () => planPurchase(grid, cells[0]!, order, stop, 8)
+    if (!winner) assert.throws(run, /UNREACHABLE/)
+    else {
+      const { path, fare, steps } = run()
+      assert.ok(order.includes(path.at(-1)!) && order.every((t) => path.includes(t)))
+      assert.deepEqual({ fare, steps }, winner)
+      assert.deepEqual(quoteRoute(grid, cells[0]!, path), { path, fare, steps })
+    }
+  }
 })

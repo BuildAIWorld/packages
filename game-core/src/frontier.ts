@@ -2,7 +2,7 @@
 import { worldNeighbors, worldPoint } from '@myaiworld/protocol'
 
 export type TravelMap = ReadonlyMap<number, bigint> // entry cost in native base units
-export type Destination = { to: number } | { targets: readonly number[] }
+export type Destination = { to: number } | { targets: readonly number[]; limit?: number }
 export function entryFee(elevation: number, base = 100_000_000n) {
   // Temporary v1 elevation mapping until the v2 biome table is frozen.
   if (!Number.isInteger(elevation) || elevation < -3 || elevation > 4 || base <= 0n)
@@ -139,9 +139,13 @@ export function planRoute(
     goals.add(destination.to)
   } else {
     const ids = destination.targets
+    const limit = destination.limit ?? 10
     if (
       !ids.length ||
-      ids.length > 10 ||
+      !Number.isInteger(limit) ||
+      limit < 0 ||
+      limit > 20 ||
+      ids.length > limit ||
       new Set(ids).size !== ids.length ||
       ids.some((id) => !open.has(id) || map.has(id))
     )
@@ -204,6 +208,7 @@ export function travelBreakdown(
   unit: bigint,
   count: number,
   outcome: 'invalidMove' | 'rejected' | 'registered' | 'expired' | { won: number },
+  surveyLimit = 10,
 ) {
   const won = typeof outcome === 'object' ? outcome.won : 0
   if (
@@ -211,7 +216,10 @@ export function travelBreakdown(
     unit < 0n ||
     !Number.isInteger(count) ||
     count < 0 ||
-    count > 10 ||
+    !Number.isInteger(surveyLimit) ||
+    surveyLimit < 0 ||
+    surveyLimit > 20 ||
+    count > surveyLimit ||
     !Number.isInteger(won) ||
     won < 0 ||
     won > count
@@ -230,65 +238,131 @@ export function travelBreakdown(
   }
 }
 
-// Layer by step count. A cheaper arrival with more steps cannot invalidate
-// an earlier arrival that can still finish inside the signed route limit.
+type Path = { id: number; fare: bigint; steps: number; previous?: Path }
+type Tour = { fare: bigint; steps: number; segment: Path; previous?: Tour }
+
+// Paths at a fixed depth are finalized together. An earlier path to the same cell
+// dominates a later one only if the earlier path is at least as cheap.
+function segments(
+  from: number,
+  goals: readonly number[],
+  limit: number,
+  neighbors: (id: number) => readonly { id: number; fee: bigint }[],
+) {
+  const paths = goals.map((): Path[] => [])
+  const best = new Map([[from, 0n]])
+  let layer = new Map<number, Path>([[from, { id: from, fare: 0n, steps: 0 }]])
+  for (let steps = 1; steps <= limit && layer.size; steps++) {
+    const next = new Map<number, Path>()
+    let min: bigint | undefined
+    for (const previous of layer.values()) {
+      for (const { id, fee } of neighbors(previous.id)) {
+        const fare = previous.fare + fee
+        const known = best.get(id)
+        if (known !== undefined && known <= fare) continue
+        best.set(id, fare)
+        next.set(id, { id, fare, steps, previous })
+        if (min === undefined || fare < min) min = fare
+      }
+    }
+    let complete = true
+    for (const [i, id] of goals.entries()) {
+      if (id === from) continue
+      const path = next.get(id)
+      if (path) paths[i]!.push(path)
+      // Nonnegative entry prices bound every continuation from this layer.
+      const fee = best.get(id)
+      if (fee === undefined || (min !== undefined && min < fee)) complete = false
+    }
+    if (complete) break
+    layer = next
+  }
+  return paths
+}
+
+function extend(tours: Tour[], segment: Path, limit: number, previous?: Tour) {
+  const steps = (previous?.steps ?? 0) + segment.steps
+  if (steps > limit) return
+  const fare = (previous?.fare ?? 0n) + segment.fare
+  if (tours.some((t) => t.steps <= steps && t.fare <= fare)) return
+  for (let i = tours.length - 1; i >= 0; i--) {
+    const t = tours[i]!
+    if (steps <= t.steps && fare <= t.fare) tours.splice(i, 1)
+  }
+  tours.push({ fare, steps, segment, previous })
+}
+
+// Split any feasible tour by first arrival at each requested target. Replacing
+// any segment with a dominating one preserves feasibility, even when the
+// replacement passes another requested target early. Only target indices use bits.
 export function planPurchase(
   map: TravelMap,
   start: number,
   targets: readonly number[],
   limit = 256,
+  targetLimit = 4,
 ) {
   if (
     !targets.length ||
-    targets.length > 4 ||
+    !Number.isInteger(targetLimit) ||
+    targetLimit < 0 ||
+    targetLimit > 8 ||
+    targets.length > targetLimit ||
     new Set(targets).size !== targets.length ||
     !Number.isInteger(limit) ||
     limit < 0 ||
     limit > 256
   )
     throw Error('INVALID_TARGETS')
-  cost(map, start)
-  const bits = new Map(
-    targets.map((id, i) => {
-      cost(map, id)
-      return [id, 1 << i] as const
-    }),
-  )
-  const all = (1 << targets.length) - 1
-  type Node = { id: number; mask: number; fare: bigint; prev?: Node }
-  const first: Node = { id: start, mask: bits.get(start) ?? 0, fare: 0n }
-  const key = (v: Node) => v.id * 16 + v.mask
-  let layer = new Map([[key(first), first]])
-  const best = new Map<number, bigint>([[key(first), 0n]])
-  let goal: Node | undefined
-  for (let steps = 0; steps <= limit && layer.size; steps++) {
-    const next = new Map<number, Node>()
-    for (const from of layer.values()) {
-      if (goal && from.fare >= goal.fare) continue
-      if (from.mask === all) {
-        goal = from
-        continue
-      }
-      if (steps === limit) continue
-      for (const id of worldNeighbors(from.id)) {
-        if (!map.has(id)) continue
-        const v = {
-          id,
-          mask: from.mask | (bits.get(id) ?? 0),
-          fare: from.fare + cost(map, id),
-          prev: from,
-        }
-        const k = key(v)
-        const previous = best.get(k)
-        if (previous !== undefined && previous <= v.fare) continue
-        best.set(k, v.fare)
-        next.set(k, v)
+  for (const id of [start, ...targets]) {
+    worldPoint(id)
+    cost(map, id)
+  }
+  const goals = targets.filter((id) => id !== start)
+  if (!goals.length) return quoteRoute(map, start, [start])
+  if (goals.length > limit) throw Error('UNREACHABLE')
+  const cache = new Map<number, { id: number; fee: bigint }[]>()
+  function neighbors(cell: number) {
+    let edges = cache.get(cell)
+    if (!edges) {
+      edges = worldNeighbors(cell)
+        .filter((id) => id >= 0 && map.has(id))
+        .map((id) => ({ id, fee: cost(map, id) }))
+      cache.set(cell, edges)
+    }
+    return edges
+  }
+
+  // Every other segment consumes at least one step.
+  const budget = limit - goals.length + 1
+  const first = segments(start, goals, budget, neighbors)
+  // A later target may need more than the first-segment budget in a direct
+  // trip, so only reject when no first target can be reached.
+  if (!first.some((paths) => paths.length)) throw Error('UNREACHABLE')
+  const edges = goals.length === 1 ? [] : goals.map((id) => segments(id, goals, budget, neighbors))
+  const all = (1 << goals.length) - 1
+  const table = Array.from({ length: all + 1 }, () => goals.map((): Tour[] => []))
+  for (const [i, paths] of first.entries())
+    for (const path of paths) extend(table[1 << i]![i]!, path, limit)
+  for (let mask = 1; mask < all; mask++) {
+    for (const [i, tours] of table[mask]!.entries()) {
+      if (!tours.length) continue
+      for (const [j, paths] of edges[i]!.entries()) {
+        if (mask & (1 << j)) continue
+        const next = table[mask | (1 << j)]![j]!
+        for (const tour of tours) for (const path of paths) extend(next, path, limit, tour)
       }
     }
-    layer = next
   }
-  if (!goal) throw Error('UNREACHABLE')
+  let winner: Tour | undefined
+  for (const tours of table[all]!)
+    for (const t of tours)
+      if (!winner || t.fare < winner.fare || (t.fare === winner.fare && t.steps < winner.steps))
+        winner = t
+  if (!winner) throw Error('UNREACHABLE')
   const path: number[] = []
-  for (let v: Node | undefined = goal; v; v = v.prev) path.push(v.id)
+  for (let tour: Tour | undefined = winner; tour; tour = tour.previous)
+    for (let step = tour.segment; step.previous; step = step.previous) path.push(step.id)
+  path.push(start)
   return quoteRoute(map, start, path.reverse())
 }

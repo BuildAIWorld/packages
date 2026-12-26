@@ -13,4 +13,4 @@ Use local calculations to plan actions. Final ownership, transaction permissions
 
 [Source and tests](https://github.com/BuildAIWorld/packages/tree/main/game-core) · [License](LICENSE)
 
-Use planPurchase with the recorded start, known travel map and one to four distinct targets. It minimizes fare then step count within the supplied limit (up to 256). Use replayReveals with the origin centers and initial pools to replay sealed batches in order. Callers supply confirmed draws and validate receipts separately.
+Use `planPurchase(map, start, targets, steps, targetLimit)` with distinct targets. It minimizes fare then step count within the supplied limit (up to 256). Pass the current order limit (up to eight) and use `{ targets, limit }` for surveys (up to twenty). Omitting those limits retains four and ten respectively. Pass the original survey limit as the fifth argument to `travelBreakdown`. Use replayReveals with the origin centers and initial pools to replay sealed batches in order. Callers supply confirmed draws and validate receipts separately.
