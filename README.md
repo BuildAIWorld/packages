@@ -54,7 +54,7 @@ The test script builds Protocol before Game Core, type-checks the tests, and run
 - For algorithm changes, supply a reproducible input and expected result in the [game-core tests](game-core/test/README.md).
 - Run `npm run pack:all` to inspect both archives. Keep Game Core pinned to the Protocol version it was tested against. Release Protocol first if the dependency changes.
 
-[CI](.github/workflows/ci.yml) verifies packages without publishing them. Maintainers can preview a release with `npm publish --dry-run` from a built package directory. Keep registry credentials out of Git.
+[CI](.github/workflows/ci.yml) verifies packages without publishing them. Use [trusted publishing](.github/workflows/README.md#trusted-publishing) for a read-only rehearsal and authorized release. Verify Protocol on npm before releasing its dependent Game Core. Keep registry credentials out of Git.
 
 ## License
 
