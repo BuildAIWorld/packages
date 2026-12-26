@@ -9,3 +9,5 @@ Use `surfaceFee` for immutable v1 travel weights. The older `entryFee` estimates
 An optional fifth argument to `planRoute` lists ordered revealed waypoints. Repeated entries are charged each time.
 
 [Purchase routes](frontier.ts) track step count and visited targets, including a target at the start. [Reveal replay](reveal.ts) advances one history in stable cell order with shared corners, water, climate, ecology and original stock. It needs confirmed draws and has no chain dependency.
+
+`surveyChoices` extends only through selected shared-edge cells from the supplied frontier, without requiring the central grid to be full. `surfaceFee(surface, base)` accepts a nonnegative multiple of ten in native base units. Zero-cost known cells remain traversable; no fee makes an unknown cell traversable. The caller checks whether a transaction with that total is permitted.

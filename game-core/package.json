@@ -1,6 +1,6 @@
 {
   "name": "@myaiworld/game-core",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Offline routing, fee previews, plot selection and blueprint utilities for My AI World.",
   "license": "GPL-3.0-or-later WITH Classpath-exception-2.0",
   "repository": {

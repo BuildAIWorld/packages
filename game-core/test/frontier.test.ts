@@ -120,7 +120,18 @@ test('ten connected targets, multiple branches and order-independent landing', (
   assert.equal(surveyChoices(known, frontier, chain, known.size).size, 0)
   assert.ok(!surveyChoices(known, frontier, chain.slice(0, -1), 65536).has(chain[0]!))
   const seam = id(127, 0)
-  assert.ok(!surveyChoices(known, new Set([seam]), [seam], 65536).has(id(128, 0)))
+  assert.ok(surveyChoices(known, new Set([seam]), [seam], 65536).has(id(128, 0)))
+})
+
+test('governed travel can be free without making unknown cells traversable', () => {
+  const plain = { reliefDm: 0, heightDm: 1, water: 0, forest: 0, mixed: false }
+  assert.equal(surfaceFee({ ...plain, mixed: true }, 200n), 500n)
+  assert.throws(() => surfaceFee(plain, 11n), /FARE/)
+  const free = new Map([a, b, c].map((id) => [id, surfaceFee(plain, 0n)]))
+  assert.deepEqual(planRoute(free, a, { to: c }, empty).path, [a, b, c])
+  assert.equal(planPurchase(free, a, [c]).fare, 0n)
+  assert.throws(() => quoteRoute(free, a, [a, via[0]!]), /UNKNOWN_STEP/)
+  assert.equal(travelBreakdown(0n, 0n, 1, 'registered').pending, 0n)
 })
 
 test('immutable surface weights at each fare threshold, shore takes precedence', () => {

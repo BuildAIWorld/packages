@@ -13,23 +13,28 @@ export function entryFee(elevation: number, base = 100_000_000n) {
   )
 }
 // TravelManifest v1 uses immutable terrain, independent of weather and harvests.
-export function surfaceFee(surface: {
-  water: number
-  heightDm: number
-  reliefDm: number
-  mixed: boolean
-  forest: number
-}) {
+export function surfaceFee(
+  surface: {
+    water: number
+    heightDm: number
+    reliefDm: number
+    mixed: boolean
+    forest: number
+  },
+  base = 100_000_000n,
+) {
   const { water, heightDm, reliefDm, mixed, forest } = surface
   if (
     ![water, heightDm, reliefDm, forest].every(Number.isSafeInteger) ||
     water < 0 ||
     water > 255 ||
     reliefDm < 0 ||
-    typeof mixed !== 'boolean'
+    typeof mixed !== 'boolean' ||
+    base < 0n ||
+    base % 10n !== 0n
   )
     throw Error('FARE')
-  const unit = 10_000_000n
+  const unit = base / 10n
   if (water) return unit * (water === 1 ? (heightDm < -100 ? 80n : 50n) : 30n)
   const land =
     reliefDm > 80 ? 50n : reliefDm > 40 ? 30n : reliefDm > 12 || heightDm >= 1000 ? 15n : 10n
@@ -46,7 +51,7 @@ export function surveyChoices(
   const choices = new Set<number>()
   if (known.size >= capacity) return choices
   const add = (id: number) => {
-    if (id >= 0 && (id < 65536 || known.size >= 65536) && !known.has(id)) choices.add(id)
+    if (id >= 0 && !known.has(id)) choices.add(id)
   }
   frontier.forEach(add)
   const pending = new Set(targets)
@@ -58,7 +63,7 @@ export function surveyChoices(
 
 function cost(map: TravelMap, id: number) {
   const value = map.get(id)
-  if (value === undefined || value <= 0n) throw Error('UNKNOWN_STEP')
+  if (value === undefined || value < 0n) throw Error('UNKNOWN_STEP')
   return value
 }
 export function quoteRoute(map: TravelMap, start: number, path: readonly number[]) {
@@ -203,7 +208,7 @@ export function travelBreakdown(
   const won = typeof outcome === 'object' ? outcome.won : 0
   if (
     fare < 0n ||
-    unit <= 0n ||
+    unit < 0n ||
     !Number.isInteger(count) ||
     count < 0 ||
     count > 10 ||
