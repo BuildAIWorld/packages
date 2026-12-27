@@ -81,3 +81,4 @@ export function titleState(
 }
 export * from './frontier.js'
 export * from './reveal.js'
+export * from './terrain5.js'

@@ -11,3 +11,10 @@ An optional fifth argument to `planRoute` lists ordered revealed waypoints. Repe
 [Purchase routes](frontier.ts) use a fifth argument for the order limit (0–1024, default 4). Nonempty selections must fit. Above twelve targets the caller must provide a route for linear validation. Without a route, bounded search keeps nondominated fare and length pairs per cell and then per target subset and endpoint. Only target indices use bit masks. Starting on a target counts as a visit. Repeated entries incur the full fee. Use the original order limit for receipt estimates in `travelBreakdown`. [Reveal replay](reveal.ts) advances one history in stable cell order with shared corners, water, climate, ecology and original stock. It needs confirmed draws and has no chain dependency.
 
 `surveyChoices` extends only through selected shared-edge cells from the supplied frontier, without requiring the central grid to be full. `surfaceFee(surface, base)` accepts a nonnegative multiple of ten in native base units. Zero-cost known cells remain traversable; no fee makes an unknown cell traversable. The caller checks whether a transaction with that total is permitted.
+
+[Terrain 5](terrain5.ts) reuses origin replay and extends the fixed vertex field
+with a synchronous solver. It requires the complete award set for a round
+(up to 64 connected or separately anchored cells). Returned landforms include
+corner drift and water flow. Kinds 0–6 indicate dry, sea, inlet pool, spring,
+blocked lake, enclosed lake and river. Levels are decimetres, side order
+is west, east, north, south. Unknown terrain is never synthesized on read.
