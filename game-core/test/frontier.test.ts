@@ -208,10 +208,10 @@ test('explicit survey and order limits retain previous defaults', () => {
     () => planPurchase(m, start, [...order.slice(1), line[257]!], 256, 8),
     /UNREACHABLE/,
   )
-  for (const limit of [undefined, 0, 7, 8.1, 9])
+  for (const limit of [undefined, 0, 7, 8.1, 1025])
     assert.throws(() => planPurchase(m, start, order, 256, limit), /INVALID_TARGETS/)
   assert.throws(() => planPurchase(m, start, [...order, start], 256, 8), /INVALID_TARGETS/)
-  assert.throws(() => planPurchase(m, start, order, 257, 8), /INVALID_TARGETS/)
+  assert.throws(() => planPurchase(m, start, order, 4097, 8), /INVALID_TARGETS/)
   assert.throws(
     () => planPurchase(new Map(m).set(line[20]!, -1n), start, order, 256, 8),
     /UNKNOWN_STEP/,
@@ -276,4 +276,32 @@ test('bounded purchase matches exhaustive walks for free and priced entries', ()
       assert.deepEqual(quoteRoute(grid, cells[0]!, path), { path, fare, steps })
     }
   }
+})
+
+test('exact purchase stops at twelve, independently of the active order allowance', () => {
+  const line = Array.from({ length: 14 }, (_, x) => id(x, 0))
+  const map = new Map(line.map((n) => [n, 1n]))
+  const targets = line.slice(1, 13).reverse()
+  assert.deepEqual(planPurchase(map, a, targets, 256, 1024), quoteRoute(map, a, line.slice(0, 13)))
+  assert.throws(() => planPurchase(map, a, line.slice(1), 256, 12), /INVALID_TARGETS/)
+  assert.throws(() => planPurchase(map, a, line.slice(1), 256, 13), /ITINERARY_REQUIRED/)
+  assert.equal(planPurchase(map, a, line.slice(1), 256, 13, line).fare, 13n)
+})
+
+test('explicit purchase quotes validate 1024 targets and all 4096 entries without subset search', () => {
+  const line = Array.from({ length: 1026 }, (_, x) => id(x, 0))
+  const map = new Map(line.map((n) => [n, 2n]))
+  const targets = line.slice(1, 1025)
+  const path = [a, ...Array.from({ length: 1536 }, () => [b, a]).flat(), ...targets]
+  const quote = (route: number[], limit = 4096) => planPurchase(map, a, targets, limit, 1024, route)
+  assert.deepEqual(quote(path), { path, steps: 4096, fare: 8192n })
+  assert.throws(() => quote([...path, targets.at(-2)!]), /INVALID_ITINERARY/)
+  assert.throws(() => quote(path, 4095), /INVALID_ITINERARY/)
+  assert.throws(() => quote(path.slice(0, -1)), /INVALID_ITINERARY/)
+  assert.throws(() => quote(line), /INVALID_ITINERARY/)
+  assert.throws(() => quote([a, c, ...targets]), /NOT_ADJACENT/)
+  assert.throws(() => quote([b, ...targets.slice(1)]), /STALE_START/)
+  assert.throws(() => planPurchase(map, a, line.slice(1), 4096, 1024, line), /INVALID_TARGETS/)
+  assert.throws(() => planPurchase(map, a, targets, 4096, 1024), /ITINERARY_REQUIRED/)
+  assert.equal(planPurchase(map, a, [line[257]!], 257, 12).steps, 257)
 })

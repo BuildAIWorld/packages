@@ -292,6 +292,8 @@ function extend(tours: Tour[], segment: Path, limit: number, previous?: Tour) {
   tours.push({ fare, steps, segment, previous })
 }
 
+export const exactPurchaseLimit = 12
+
 // Split any feasible tour by first arrival at each requested target. Replacing
 // any segment with a dominating one preserves feasibility, even when the
 // replacement passes another requested target early. Only target indices use bits.
@@ -301,23 +303,34 @@ export function planPurchase(
   targets: readonly number[],
   limit = 256,
   targetLimit = 4,
+  route?: readonly number[],
 ) {
   if (
     !targets.length ||
     !Number.isInteger(targetLimit) ||
     targetLimit < 0 ||
-    targetLimit > 8 ||
+    targetLimit > 1024 ||
     targets.length > targetLimit ||
     new Set(targets).size !== targets.length ||
     !Number.isInteger(limit) ||
     limit < 0 ||
-    limit > 256
+    limit > 4096
   )
     throw Error('INVALID_TARGETS')
   for (const id of [start, ...targets]) {
     worldPoint(id)
     cost(map, id)
   }
+  // A supplied itinerary is a quote, never a claim of optimality.
+  if (route !== undefined) {
+    if (!route.length || route.length - 1 > limit || !targets.includes(route.at(-1)!))
+      throw Error('INVALID_ITINERARY')
+    const visited = new Set(route)
+    if (!targets.every((id) => visited.has(id))) throw Error('INVALID_ITINERARY')
+    return quoteRoute(map, start, route)
+  }
+  // Stop before any bit shifts or allocations indexed by the set of targets.
+  if (targets.length > exactPurchaseLimit) throw Error('ITINERARY_REQUIRED')
   const goals = targets.filter((id) => id !== start)
   if (!goals.length) return quoteRoute(map, start, [start])
   if (goals.length > limit) throw Error('UNREACHABLE')
