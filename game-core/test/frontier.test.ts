@@ -65,7 +65,7 @@ test('outer edge follows masks, no rectangular auto-fill or row wrap', () => {
   ])
   assert.throws(() => planRoute(m, start, { targets: [next] }, open), /INVALID_TARGETS/)
   assert.deepEqual(planRoute(m, start, { to: edge }, empty).path, [start, edge])
-  assert.throws(() => quoteRoute(m, start, [start, start + 1]), /ADJACENT/)
+  assert.throws(() => quoteRoute(m, start, [start, id(-128, 1)]), /ADJACENT/)
 })
 test('successful travel remains payable after registration rejection, loss or timeout', () => {
   for (const state of ['rejected', 'expired', { won: 0 }] as const)
@@ -172,15 +172,12 @@ test('multi-stop purchase respects the step budget and charges revisited plots',
   assert.equal(route.fare, 7n)
 })
 
-import { replayReveals } from '../src/reveal.js'
+import { replayTerrain6 } from '../src/terrain6.js'
 test('sealed geography has canonical edges, single stock and no redraw', () => {
-  const input = new Map(
-    [a, b, c, ...via].map((n, i) => [n, new Uint8Array(32).fill(124 + i * 21)] as const),
-  )
-  const replay = () => replayReveals([a], [12, 8])
-  const r = replay(),
-    plots = r.batch(input)
-  assert.deepEqual(plots, replay().batch(new Map([...input].reverse())))
+  const input = new Map([-1,0,1].flatMap(x=>[-1,0,1].map(z=>[id(x,z), new Uint8Array(32).fill(128+x+z)] as const)))
+  const replay = () => replayTerrain6([a], [12, 8])
+  const r = replay(), plots = r.batch(input,true)
+  assert.deepEqual(plots, replay().batch(new Map([...input].reverse()),true))
   assert.equal(plots.get(a)!.cornersDm[3], plots.get(via[1]!)!.cornersDm[0])
   assert.throws(() => r.batch(input))
   assert.deepEqual(r.remaining(), [0, 0])

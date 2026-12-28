@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { worldId, worldNeighbors } from '@myaiworld/protocol'
-import { replayReveals, replayTerrain5 } from '../src/index.js'
+import { replayTerrain6 } from '../src/index.js'
 
 const id = (x: number, z = 0) => worldId(127 + x, -129 + z)
 const draws = (keys: number[], seed = 0) =>
@@ -19,18 +19,18 @@ const draws = (keys: number[], seed = 0) =>
 const origin = draws([-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => id(x, z))))
 const stock = [5000, 2300] as const
 const start = () => {
-  const state = replayTerrain5([id(0)], stock)
-  const before = replayReveals([id(0)], stock)
+  const state = replayTerrain6([id(0)], stock)
   const initial = state.batch(origin, true)
-  for (const [k, p] of before.batch(origin, true)) {
-    const { flow, drift, ...rest } = initial.get(k)!
-    assert.deepEqual(rest, p)
+  assert.equal(initial.size, 9)
+  for (const { flow, drift, cornersDm, initial: stock, sale } of initial.values()) {
+    assert.ok(cornersDm.every((h) => h >= 24 && h <= 30))
+    assert.ok(stock[0]! >= 4 && stock[1]! >= 1 && sale)
     assert.equal(flow.kind, 0)
     assert.deepEqual(drift, [0, 0, 0, 0])
   }
   return state
 }
-test('surface 5 rejects malformed batches atomically and keeps clicked order out of terrain', () => {
+test('surface 6 rejects malformed batches atomically and keeps clicked order out of terrain', () => {
   const a = start(),
     b = start()
   const line = Array.from({ length: 20 }, (_, i) => id(2 + i))
@@ -47,7 +47,7 @@ test('surface 5 rejects malformed batches atomically and keeps clicked order out
   assert.deepEqual(a.batch(draws([id(2, 1)])), b.batch(draws([id(2, 1)])))
 })
 test('shared corners, downhill outlets and conserved stocks over full batches', () => {
-  const state = replayTerrain5([id(0)], stock)
+  const state = replayTerrain6([id(0)], stock)
   const all = state.batch(origin, true)
   for (let batch = 0; batch < 8; batch++) {
     const input = draws(

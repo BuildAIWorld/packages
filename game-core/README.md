@@ -13,11 +13,10 @@ Use local calculations to plan actions. Final ownership, transaction permissions
 
 [Source and tests](https://github.com/BuildAIWorld/packages/tree/main/game-core) · [License](LICENSE)
 
-Use `planPurchase(map, start, targets, steps, targetLimit)` with distinct targets. For up to `exactPurchaseLimit` (12) targets it minimizes fare then step count within the supplied limit (up to 4096). Larger orders require a sixth argument, an explicit path including the start. The quote checks adjacency, all visits, destination and budget without claiming optimality. Pass the current order limit (up to 1024) and use `{ targets, limit }` for surveys (up to twenty). Omitting those limits retains four and ten respectively. Pass the original survey limit as the fifth argument to `travelBreakdown`. Use replayReveals with the origin centers and initial pools to replay sealed batches in order. Callers supply confirmed draws and validate receipts separately.
+Use `planPurchase(map, start, targets, steps, targetLimit)` with distinct targets. For up to `exactPurchaseLimit` (12) targets it minimizes fare then step count within the supplied limit (up to 4096). Larger orders require a sixth argument, an explicit path including the start. The quote checks adjacency, all visits, destination and budget without claiming optimality. Pass the current order limit (up to 1024) and use `{ targets, limit }` for surveys (up to twenty). Omitting those limits retains four and ten respectively. Pass the original survey limit as the fifth argument to `travelBreakdown`.
 
-`replayTerrain5(centers, stock)` replays surface 5. Call `batch(draws, true)`
+`replayTerrain6(centers, stock)` replays Grid 2 surface 6. Call `batch(draws, true)`
 once with the complete origin set and then `batch(draws)` with each sealed
 award set in order. Keys are numeric world IDs and values are verified
 32-byte draws. The library performs no network or signature checks.
-`remaining()` returns unassigned wood and ore. For historical surface 4
-use `replayReveals`.
+`remaining()` returns unassigned wood and ore.

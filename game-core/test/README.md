@@ -10,5 +10,5 @@ The frontier suite also exercises revisits, bounded purchase routes against exha
 
 [Frontier tests](frontier.test.ts) exercise early expansion across the central seam and non-default or zero entry fees. Unknown cells remain excluded even on a free route.
 
-[Terrain 5](terrain5.test.ts) checks historical origin parity, atomic rejection,
+[Terrain 6](terrain6.test.ts) checks origin constraints, atomic rejection,
 batch ordering, seam and river continuity, varied futures and stock conservation.

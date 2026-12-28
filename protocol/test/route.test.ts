@@ -13,7 +13,7 @@ test('wire order, repeats and expansion boundary survive replay', () => {
 })
 test('reject jumps, padding, truncated routes and out-of-world steps', () => {
   assert.throws(() => encodeRoute([]), /EMPTY_ROUTE/)
-  assert.throws(() => encodeRoute([255, 256]), /NOT_ADJACENT/)
+  assert.throws(() => encodeRoute([1048575, 1048576]), /NOT_ADJACENT/)
   assert.throws(() => replayRoute(0, 1, Uint8Array.of(4)), /ENCODING/)
   assert.throws(() => replayRoute(0, 5, Uint8Array.of(0)), /ENCODING/)
   assert.throws(() => replayRoute(id(-524288, 0), 1, Uint8Array.of(0)), /COORDINATE/)

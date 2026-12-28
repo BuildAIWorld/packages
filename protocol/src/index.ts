@@ -204,3 +204,4 @@ export interface LandClient {
 }
 export * from './worldGrid.js'
 export * from './route.js'
+export * from './plotAddress.js'

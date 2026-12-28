@@ -30,7 +30,7 @@ A single explored plot has four neighbors that share an edge. The result is a lo
 
 | Package | Use it for | Boundary |
 | --- | --- | --- |
-| [`@myaiworld/protocol`](protocol/README.md) | Types, coordinate conversion, neighbor masks, route encoding and replay | Defines how data is represented. It does not choose a route. |
+| [`@myaiworld/protocol`](protocol/README.md) | Types, coordinate conversion, display addresses, neighbor masks, route encoding and replay | Defines how data is represented. It does not choose a route. |
 | [`@myaiworld/game-core`](game-core/README.md) | Pathfinding, exploration frontiers, price previews, building blueprints | Calculates results from the supplied state and rules. It never submits a transaction. |
 
 Use Protocol alone for a decoder or data adapter. Game Core installs its tested Protocol version as a dependency. Neither package imports a renderer, wallet, or chain SDK.

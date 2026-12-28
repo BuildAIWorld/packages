@@ -51,8 +51,9 @@ try {
     options,
   )
   const source = [
-    "import { worldId, worldPoint } from '@myaiworld/protocol'",
+    "import { worldId, worldPoint, plotPoint, plotCode } from '@myaiworld/protocol'",
     "import { frontierOf } from '@myaiworld/game-core'",
+    "if (plotPoint(plotCode(-129, 0)).x !== -129) throw Error('Invalid address')",
     'const cells = frontierOf([worldPoint(worldId(0, 0))])',
     "if (cells.length !== 4) throw Error('Invalid frontier')",
   ].join('\n')
