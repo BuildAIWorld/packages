@@ -1,5 +1,7 @@
 # @myaiworld/game-core
 
+`titleState(plot, block, account)` checks ownership first, then discovery priority. Every unowned cell becomes available at its deadline. As of 0.8.0, terrain results omit `sale` and title state no longer returns `public`. Handle `available` for open sales and gathering. Continue to check remaining stock and permissions before sending an action.
+
 Offline world calculations for My AI World. This ESM package uses @myaiworld/protocol for shared types and grid conventions. Applications supply explored cells, rules and prices.
 
 ~~~js

@@ -1,5 +1,7 @@
 # Offline game logic
 
+[Terrain 6](terrain6.ts) computes the original surface and resources independently of ownership. The caller provides the available resource pools. [Title state](index.ts) requires a deadline and optional owner and discoverer. No terrain class restricts first purchase.
+
 [index.ts](index.ts) exports the public algorithms. [frontier.ts](frontier.ts) uses Protocol's plot identifiers and directions to find least-cost routes, preview travel fees, and estimate refunds. [Blueprints](blueprints/README.md) handle structure data independently of rendering.
 
 [Game Core](../README.md) · [Contributor instructions](../../AGENTS.md)

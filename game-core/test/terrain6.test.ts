@@ -22,9 +22,9 @@ const start = () => {
   const state = replayTerrain6([id(0)], stock)
   const initial = state.batch(origin, true)
   assert.equal(initial.size, 9)
-  for (const { flow, drift, cornersDm, initial: stock, sale } of initial.values()) {
+  for (const { flow, drift, cornersDm, initial: stock } of initial.values()) {
     assert.ok(cornersDm.every((h) => h >= 24 && h <= 30))
-    assert.ok(stock[0]! >= 4 && stock[1]! >= 1 && sale)
+    assert.ok(stock[0]! >= 4 && stock[1]! >= 1)
     assert.equal(flow.kind, 0)
     assert.deepEqual(drift, [0, 0, 0, 0])
   }

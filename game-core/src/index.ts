@@ -70,12 +70,11 @@ export function wildernessFrontier(explored: readonly Cell[], side: number) {
   return frontierOf(explored).filter(({ x, z }) => x >= min && z >= min && x < max && z < max)
 }
 export function titleState(
-  plot: { owner?: string; discoverer?: string; sale: boolean; until: number },
+  plot: { owner?: string; discoverer?: string; until: number },
   block: number,
   account?: string,
 ) {
   if (plot.owner) return plot.owner === account ? 'mine' : 'owned'
-  if (!plot.sale) return 'public'
   if (block >= plot.until) return 'available'
   return account && account === plot.discoverer ? 'priority' : 'reserved'
 }

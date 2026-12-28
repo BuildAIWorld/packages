@@ -14,7 +14,6 @@ export interface Terrain6 {
   family: number
   moisture: number
   initial: number[]
-  sale: boolean
   drift: number[]
   flow: { kind: number; levelDm: number | null; outlet: { side: number; levelDm: number } | null }
 }
@@ -212,7 +211,6 @@ function form(
     family,
     moisture,
     initial: origin ? [Math.max(4, wood), Math.max(1, ore)] : [wood, ore],
-    sale: terrain > 0 && (origin || r[1]! >= 36),
   }
 }
 
