@@ -1,6 +1,6 @@
 # Algorithm tests
 
-Run `npm test` from packages for [priority and ownership](wilderness.test.ts) and [terrain and stock conservation](terrain6.test.ts), including the exact opening block.
+Run `npm test` from packages for [priority and ownership](wilderness.test.ts) and [terrain and stock conservation](terrain7.test.ts), including the exact opening block.
 
 Offline fixtures check route optimality, traversal costs, boundaries, and blueprint interpretation. Run `npm test` from the repository root. No chain node, wallet, or browser is required.
 
@@ -12,5 +12,8 @@ The frontier suite also exercises revisits, bounded purchase routes against exha
 
 [Frontier tests](frontier.test.ts) exercise early expansion across the central seam and non-default or zero entry fees. Unknown cells remain excluded even on a free route.
 
-[Terrain 6](terrain6.test.ts) checks origin constraints, atomic rejection,
+[Terrain 7](terrain7.test.ts) checks origin constraints, atomic rejection,
 batch ordering, seam and river continuity, varied futures and stock conservation.
+Its nine-site fixture holds slot samples fixed across translations, varies the
+ring samples and checks the full center records. After rejecting a disconnected
+column, the adjacent eight-cell survey must match a fresh replay in reverse order.

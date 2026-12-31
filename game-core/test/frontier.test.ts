@@ -172,10 +172,10 @@ test('multi-stop purchase respects the step budget and charges revisited plots',
   assert.equal(route.fare, 7n)
 })
 
-import { replayTerrain6 } from '../src/terrain6.js'
+import { replayTerrain7 } from '../src/terrain7.js'
 test('sealed geography has canonical edges, single stock and no redraw', () => {
   const input = new Map([-1,0,1].flatMap(x=>[-1,0,1].map(z=>[id(x,z), new Uint8Array(32).fill(128+x+z)] as const)))
-  const replay = () => replayTerrain6([a], [12, 8])
+  const replay = () => replayTerrain7([a], [12, 8])
   const r = replay(), plots = r.batch(input,true)
   assert.deepEqual(plots, replay().batch(new Map([...input].reverse()),true))
   assert.equal(plots.get(a)!.cornersDm[3], plots.get(via[1]!)!.cornersDm[0])

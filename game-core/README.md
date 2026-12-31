@@ -17,8 +17,8 @@ Use local calculations to plan actions. Final ownership, transaction permissions
 
 Use `planPurchase(map, start, targets, steps, targetLimit)` with distinct targets. For up to `exactPurchaseLimit` (12) targets it minimizes fare then step count within the supplied limit (up to 4096). Larger orders require a sixth argument, an explicit path including the start. The quote checks adjacency, all visits, destination and budget without claiming optimality. Pass the current order limit (up to 1024) and use `{ targets, limit }` for surveys (up to twenty). Omitting those limits retains four and ten respectively. Pass the original survey limit as the fifth argument to `travelBreakdown`.
 
-`replayTerrain6(centers, stock)` replays Grid 2 surface 6. Call `batch(draws, true)`
+`replayTerrain7(centers, stock)` replays Grid 2 surface 7. Call `batch(draws, true)`
 once with the complete origin set and then `batch(draws)` with each sealed
 award set in order. Keys are numeric world IDs and values are verified
-32-byte draws. The library performs no network or signature checks.
+32-byte draws. Supply one ordered center at (0,0) or up to nine independent sites with Chebyshev distance at least four. The caller binds the center draws to slot numbers and ring draws to coordinates. The library performs no network or signature checks.
 `remaining()` returns unassigned wood and ore.

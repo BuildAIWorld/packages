@@ -79,4 +79,4 @@ export function titleState(
   return account && account === plot.discoverer ? 'priority' : 'reserved'
 }
 export * from './frontier.js'
-export * from './terrain6.js'
+export * from './terrain7.js'

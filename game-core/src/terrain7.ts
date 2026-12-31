@@ -1,7 +1,7 @@
 // Replay an authenticated award set. No sampling or candidate search takes place here.
 import { worldId, worldNeighbors, worldPoint } from '@myaiworld/protocol'
 
-export interface Terrain6 {
+export interface Terrain7 {
   cornersDm: number[]
   heightDm: number
   reliefDm: number
@@ -103,7 +103,7 @@ function waterway(
   incoming: number[],
   due: boolean,
   r: Uint8Array,
-): Terrain6['flow'] {
+): Terrain7['flow'] {
   const stop = (kind: number, levelDm: number | null) => ({ kind, levelDm, outlet: null })
   if (height <= 0 && !due) return stop(1, 0)
   if (!due && !incoming.length && r[12]! >= 2) return stop(0, null)
@@ -135,8 +135,8 @@ function form(
   r: Uint8Array,
   due: boolean,
   origin: boolean,
-  lookup: (id: number) => Terrain6 | undefined,
-): Terrain6 {
+  lookup: (id: number) => Terrain7 | undefined,
+): Terrain7 {
   const cornersDm = points.map((p) => p.h),
     drift = points.map((p) => p.v)
   const heightDm = Math.floor(cornersDm.reduce((a, b) => a + b, 0) / 4)
@@ -162,9 +162,7 @@ function form(
       incoming.push(p.flow.outlet.levelDm)
     }
   })
-  const flow = origin
-    ? { kind: 0, levelDm: null, outlet: null }
-    : waterway(cornersDm, heightDm, exits, incoming, due, r)
+  const flow = waterway(cornersDm, heightDm, exits, incoming, due, r)
   if (flow.outlet) ports |= 1 << flow.outlet.side
   const water = flow.kind === 6 ? 3 : Math.min(2, flow.kind)
   const mixed = cornersDm.some((h) => (water ? h > 0 : h <= 0))
@@ -178,17 +176,13 @@ function form(
           ? 2
           : 1
   const moisture = clamp(
-    origin
-      ? trunc((trunc((3 * humid) / Math.max(1, n)) + 8 * (r[16]! - 128)) / 4)
-      : trunc((3 * humid) / (4 * Math.max(1, n))) + 2 * (r[16]! - 128) + (water ? 350 : 0),
+    trunc((3 * humid) / (4 * Math.max(1, n))) + 2 * (r[16]! - 128) + (water ? 350 : 0),
   )
   const vein = clamp(
-    trunc((3 * mineral) / (4 * Math.max(1, n))) +
-      3 * (r[17]! - 128) +
-      ((origin ? r[4]! < 18 : reliefDm > 28) ? 180 : 0),
+    trunc((3 * mineral) / (4 * Math.max(1, n))) + 3 * (r[17]! - 128) + (reliefDm > 28 ? 180 : 0),
   )
   const latitude = clamp(Math.floor((81920 - worldPoint(id).z) / 2048), -10, 80)
-  const cold = (latitude - 35) * 12 + trunc(Math.max(0, heightDm) / 6)
+  const cold = (origin && !n ? 0 : (latitude - 35) * 12) + trunc(Math.max(0, heightDm) / 6)
   const family = water || cold > 620 ? 0 : r[18]! < trunc((cold + 260) / 3) ? 1 : 2
   const forest = family ? clamp(180 + moisture + 3 * (r[19]! - 128)) : -1024
   const wood = water
@@ -210,24 +204,37 @@ function form(
     flow,
     family,
     moisture,
-    initial: origin ? [Math.max(4, wood), Math.max(1, ore)] : [wood, ore],
+    initial: [wood, ore],
   }
 }
 
-export function replayTerrain6(centers: readonly number[], stock: readonly [number, number]) {
+export function replayTerrain7(centers: readonly number[], stock: readonly [number, number]) {
   if (
     !centers.length ||
-    centers.length > 12 ||
+    centers.length > 9 ||
+    (centers.length === 1 && centers[0] !== worldId(0, 0)) ||
     stock.length !== 2 ||
     stock.some((n) => !Number.isSafeInteger(n) || n < 0)
   )
     throw Error('TERRAIN_ORIGIN')
   const sites = centers.map(worldPoint)
+  for (const [i, { x, z }] of sites.entries()) {
+    if (
+      x < -524287 ||
+      z < -524287 ||
+      x > 524286 ||
+      z > 524286 ||
+      sites.slice(0, i).some((p) => Math.max(Math.abs(x - p.x), Math.abs(z - p.z)) < 4)
+    )
+      throw Error('TERRAIN_ORIGIN')
+  }
+  const slots = [...centers]
+  const axial = new Set(slots.flatMap((k) => worldNeighbors(k)))
   const origins = new Set<number>()
   for (const { x, z } of sites)
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) origins.add(worldId(x + a, z + b))
   if (origins.size !== 9 * centers.length) throw Error('TERRAIN_ORIGIN')
-  const cells = new Map<number, Terrain6>(),
+  const cells = new Map<number, Terrain7>(),
     vertices = new Map<number, Vertex>()
   let balance = [...stock],
     dry = sites.map(() => 0)
@@ -240,7 +247,7 @@ export function replayTerrain6(centers: readonly number[], stock: readonly [numb
       if (cells.has(id) || !(r instanceof Uint8Array) || r.length !== 32)
         throw Error('REVEAL_INPUT')
     }
-    const staged = new Map<number, Terrain6>()
+    const staged = new Map<number, Terrain7>()
     if (origin) {
       if (cells.size || ids.length !== origins.size || ids.some((id) => !origins.has(id)))
         throw Error('TERRAIN_ORIGIN')
@@ -252,33 +259,49 @@ export function replayTerrain6(centers: readonly number[], stock: readonly [numb
     const next = origin ? new Map<number, Vertex>() : advance(ids, draws, vertices)
     const funds = balance.slice(),
       progress = dry.slice()
-    for (const id of origin ? origins : ids) {
-      const { x, z } = worldPoint(id)
-      const r = draws.get(id)!
-      const eligible = origin
-        ? []
-        : sites.flatMap((s, i) =>
-            progress[i]! < 64 && Math.abs(s.x - x) + Math.abs(s.z - z) <= 64 ? [i] : [],
-          )
-      const points = keys(id).map((k, i) => {
-        if (origin && !next.has(k)) next.set(k, { h: 24 + trunc(r[7 + i]! / 40), v: 0 })
-        return vertices.get(k) ?? next.get(k)!
-      })
-      const p = form(
-        id,
-        points,
-        r,
-        eligible.some((i) => progress[i] === 63),
-        origin,
-        (j) => staged.get(j) ?? cells.get(j),
-      )
-      for (const i of eligible) progress[i] = p.water >= 2 ? 64 : progress[i]! + 1
-      p.initial = p.initial.map((n, i) => {
-        const amount = Math.min(n, funds[i]!)
-        funds[i] = funds[i]! - amount
-        return amount
-      })
-      staged.set(id, p)
+    const layers = origin
+      ? [
+          slots,
+          ids.filter((k) => axial.has(k)),
+          ids.filter((k) => !axial.has(k) && !slots.includes(k)),
+        ]
+      : [ids]
+    for (const layer of layers) {
+      if (origin && layer !== slots)
+        for (const [k, p] of advance(layer, draws, next)) next.set(k, p)
+      for (const id of layer) {
+        const { x, z } = worldPoint(id)
+        const r = draws.get(id)!
+        const eligible = origin
+          ? []
+          : sites.flatMap((s, i) =>
+              progress[i]! < 64 && Math.abs(s.x - x) + Math.abs(s.z - z) <= 64 ? [i] : [],
+            )
+        const points = keys(id).map((k, i) => {
+          if (layer === slots) {
+            const base = (((r[0]! + 256 * r[1]!) * 4801) >> 16) - 600
+            const shock = r[4 + i]! - 128
+            const v = clamp(shock >= 126 || shock < -126 ? shock : trunc(shock / 17), -115, 115)
+            next.set(k, { h: clamp(base + v, -600, 4200), v })
+          }
+          return vertices.get(k) ?? next.get(k)!
+        })
+        const p = form(
+          id,
+          points,
+          r,
+          eligible.some((i) => progress[i] === 63),
+          origin,
+          (j) => staged.get(j) ?? cells.get(j),
+        )
+        for (const i of eligible) progress[i] = p.water >= 2 ? 64 : progress[i]! + 1
+        p.initial = p.initial.map((n, i) => {
+          const amount = Math.min(n, funds[i]!)
+          funds[i] = funds[i]! - amount
+          return amount
+        })
+        staged.set(id, p)
+      }
     }
     balance = funds
     dry = progress
