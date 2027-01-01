@@ -1,7 +1,7 @@
 // Replay an authenticated award set. No sampling or candidate search takes place here.
 import { worldId, worldNeighbors, worldPoint } from '@myaiworld/protocol'
 
-export interface Terrain7 {
+export interface Terrain8 {
   cornersDm: number[]
   heightDm: number
   reliefDm: number
@@ -103,7 +103,7 @@ function waterway(
   incoming: number[],
   due: boolean,
   r: Uint8Array,
-): Terrain7['flow'] {
+): Terrain8['flow'] {
   const stop = (kind: number, levelDm: number | null) => ({ kind, levelDm, outlet: null })
   if (height <= 0 && !due) return stop(1, 0)
   if (!due && !incoming.length && r[12]! >= 2) return stop(0, null)
@@ -135,8 +135,8 @@ function form(
   r: Uint8Array,
   due: boolean,
   origin: boolean,
-  lookup: (id: number) => Terrain7 | undefined,
-): Terrain7 {
+  lookup: (id: number) => Terrain8 | undefined,
+): Terrain8 {
   const cornersDm = points.map((p) => p.h),
     drift = points.map((p) => p.v)
   const heightDm = Math.floor(cornersDm.reduce((a, b) => a + b, 0) / 4)
@@ -208,13 +208,11 @@ function form(
   }
 }
 
-export function replayTerrain7(centers: readonly number[], stock: readonly [number, number]) {
+export function replayTerrain8(centers: readonly number[]) {
   if (
     !centers.length ||
     centers.length > 9 ||
-    (centers.length === 1 && centers[0] !== worldId(0, 0)) ||
-    stock.length !== 2 ||
-    stock.some((n) => !Number.isSafeInteger(n) || n < 0)
+    (centers.length === 1 && centers[0] !== worldId(0, 0))
   )
     throw Error('TERRAIN_ORIGIN')
   const sites = centers.map(worldPoint)
@@ -234,12 +232,12 @@ export function replayTerrain7(centers: readonly number[], stock: readonly [numb
   for (const { x, z } of sites)
     for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) origins.add(worldId(x + a, z + b))
   if (origins.size !== 9 * centers.length) throw Error('TERRAIN_ORIGIN')
-  const cells = new Map<number, Terrain7>(),
+  const cells = new Map<number, Terrain8>(),
     vertices = new Map<number, Vertex>()
-  let balance = [...stock],
-    dry = sites.map(() => 0)
+  const totals: [number, number] = [0, 0]
+  let dry = sites.map(() => 0)
   function batch(draws: Draws, origin = false) {
-    if (!draws.size || (!origin && draws.size > 64)) throw Error('TERRAIN_CAPACITY')
+    if (!draws.size || cells.size + draws.size > 400_000_000 || (!origin && draws.size > 64)) throw Error('TERRAIN_CAPACITY')
     const ids = [...draws.keys()].sort((a, b) => a - b)
     for (const id of ids) {
       worldPoint(id)
@@ -247,7 +245,7 @@ export function replayTerrain7(centers: readonly number[], stock: readonly [numb
       if (cells.has(id) || !(r instanceof Uint8Array) || r.length !== 32)
         throw Error('REVEAL_INPUT')
     }
-    const staged = new Map<number, Terrain7>()
+    const staged = new Map<number, Terrain8>()
     if (origin) {
       if (cells.size || ids.length !== origins.size || ids.some((id) => !origins.has(id)))
         throw Error('TERRAIN_ORIGIN')
@@ -257,8 +255,7 @@ export function replayTerrain7(centers: readonly number[], stock: readonly [numb
       if (reached.size !== ids.length) throw Error('TERRAIN_ANCHOR')
     }
     const next = origin ? new Map<number, Vertex>() : advance(ids, draws, vertices)
-    const funds = balance.slice(),
-      progress = dry.slice()
+    const progress = dry.slice()
     const layers = origin
       ? [
           slots,
@@ -295,19 +292,17 @@ export function replayTerrain7(centers: readonly number[], stock: readonly [numb
           (j) => staged.get(j) ?? cells.get(j),
         )
         for (const i of eligible) progress[i] = p.water >= 2 ? 64 : progress[i]! + 1
-        p.initial = p.initial.map((n, i) => {
-          const amount = Math.min(n, funds[i]!)
-          funds[i] = funds[i]! - amount
-          return amount
-        })
         staged.set(id, p)
       }
     }
-    balance = funds
     dry = progress
     for (const [k, p] of next) vertices.set(k, p)
-    for (const [id, p] of staged) cells.set(id, p)
+    for (const [id, p] of staged) {
+      cells.set(id, p)
+      totals[0] += p.initial[0]!
+      totals[1] += p.initial[1]!
+    }
     return structuredClone(staged)
   }
-  return { batch, remaining: () => balance.slice() }
+  return { batch, generated: (): [number, number] => [...totals] }
 }

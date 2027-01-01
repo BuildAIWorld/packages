@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { worldId, worldNeighbors } from '@myaiworld/protocol'
-import { replayTerrain7 } from '../src/index.js'
+import { replayTerrain8 } from '../src/index.js'
 
 const id = (x: number, z = 0) => worldId(x, z)
 const draws = (keys: number[], seed = 0) =>
@@ -17,9 +17,9 @@ const draws = (keys: number[], seed = 0) =>
     ]),
   )
 const origin = draws([-1, 0, 1].flatMap((x) => [-1, 0, 1].map((z) => id(x, z))))
-const stock = [5000, 2300] as const
 const start = () => {
-  const state = replayTerrain7([id(0)], stock)
+  const state = replayTerrain8([id(0)])
+  assert.deepEqual(state.generated(), [0, 0])
   const initial = state.batch(origin, true)
   assert.equal(initial.size, 9)
   const center = initial.get(id(0))!
@@ -31,7 +31,7 @@ const start = () => {
   )
   return state
 }
-test('surface 7 rejects malformed batches atomically and keeps clicked order out of terrain', () => {
+test('surface 8 rejects malformed batches atomically and keeps clicked order out of terrain', () => {
   const a = start(),
     b = start()
   const line = Array.from({ length: 20 }, (_, i) => id(2 + i))
@@ -41,14 +41,14 @@ test('surface 7 rejects malformed batches atomically and keeps clicked order out
   assert.throws(() => a.batch(draws([id(2), id(4)])), /ANCHOR/)
   assert.throws(() => a.batch(draws([id(0)])), /INPUT/)
   assert.throws(() => a.batch(draws(Array.from({ length: 65 }, (_, i) => id(i + 2)))), /CAPACITY/)
-  assert.deepEqual(a.remaining(), b.remaining())
+  assert.deepEqual(a.generated(), b.generated())
   const first = a.batch(draws(line))
   assert.deepEqual(first, b.batch(draws(line.reverse())))
   first.get(id(2))!.cornersDm[0] = 999
   assert.deepEqual(a.batch(draws([id(2, 1)])), b.batch(draws([id(2, 1)])))
 })
 test('shared corners, downhill outlets and conserved stocks over full batches', () => {
-  const state = replayTerrain7([id(0)], stock)
+  const state = replayTerrain8([id(0)])
   const all = state.batch(origin, true)
   for (let batch = 0; batch < 8; batch++) {
     const input = draws(
@@ -79,15 +79,15 @@ test('shared corners, downhill outlets and conserved stocks over full batches', 
   assert(rivers > 0)
   for (let i = 0; i < 2; i++)
     assert.equal(
-      [...all.values()].reduce((n, p) => n + p.initial[i]!, state.remaining()[i]!),
-      stock[i],
+      [...all.values()].reduce((n, p) => n + p.initial[i]!, 0),
+      state.generated()[i],
     )
 })
 test('future draws can change land class at one frontier with fixed history', () => {
   const kinds = new Set()
   const history = new Map(Array.from(origin.keys(), k => [k, new Uint8Array(32).fill(128)] as const))
   for (const byte of [0, 85, 127, 255]) {
-    const a = replayTerrain7([id(0)], stock)
+    const a = replayTerrain8([id(0)])
     a.batch(history, true)
     kinds.add(a.batch(new Map([[id(2), new Uint8Array(32).fill(byte)]])).get(id(2))!.terrain)
   }
@@ -102,8 +102,8 @@ test('time-only center ignores latitude, invalid rings and diagonal exploration 
     [id(0), id(524287)],
     Array.from({ length: 10 }, (_, i) => id(i * 4)),
   ])
-    assert.throws(() => replayTerrain7(sites, stock))
-  const game = replayTerrain7([id(0), id(0, 400000)], stock)
+    assert.throws(() => replayTerrain8(sites))
+  const game = replayTerrain8([id(0), id(0, 400000)])
   const input = new Map(origin)
   for (const [k, v] of origin) input.set(k + 400000 * 1048576, v)
   const result = game.batch(input, true)
@@ -120,7 +120,7 @@ const sites = [
 ] as const
 function nine(seed: number, dx = 0, dy = 0) {
   const centers = sites.map(([x, y]) => id(x + dx, y + dy))
-  const state = replayTerrain7(centers, stock)
+  const state = replayTerrain8(centers)
   const keys = centers.flatMap((c) => [...origin.keys()].map((k) => c + (k - id(0))))
   const input = draws(keys, seed)
   const samples = draws(centers.map((_, slot) => slot), seed)
@@ -147,17 +147,17 @@ test('all nine slots retain the entire center across translations and respond to
   }
 })
 
-test('the eight-cell frontier must reach the old edge before replay can spend stocks', () => {
+test('the eight-cell frontier must reach the old edge before replay can generate resources', () => {
   const [x, y] = sites[0]
   const column = (offset: number) => Array.from({ length: 8 }, (_, i) => id(x - offset, y - 7 + i))
   for (const seed of [1, 2, 3]) {
     const a = nine(0).state
     const b = nine(0).state
     assert.throws(() => a.batch(draws(column(3), seed)), /TERRAIN_ANCHOR/)
-    assert.deepEqual(a.remaining(), b.remaining())
+    assert.deepEqual(a.generated(), b.generated())
     const admitted = a.batch(draws(column(2), seed))
     assert.deepEqual([...admitted.keys()], column(2))
     assert.deepEqual(admitted, b.batch(draws(column(2).reverse(), seed)))
-    assert.deepEqual(a.remaining(), b.remaining())
+    assert.deepEqual(a.generated(), b.generated())
   }
 })
